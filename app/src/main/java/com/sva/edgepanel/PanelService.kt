@@ -105,7 +105,7 @@ class PanelService : Service(), SharedPreferences.OnSharedPreferenceChangeListen
                 params.y = posToY()
                 wm.updateViewLayout(root, params)
             }
-            Prefs.ENABLED -> if (!Prefs.bool(p, Prefs.ENABLED)) stopSelf()
+                        Prefs.ENABLED -> { if (!Prefs.bool(p, Prefs.ENABLED)) stopSelf() }
             else -> build()
         }
     }
