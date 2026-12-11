@@ -131,7 +131,7 @@ class PanelService : Service(), SharedPreferences.OnSharedPreferenceChangeListen
             )
             background = GradientDrawable().apply {
                 setColor(withAlpha(Prefs.int(p, Prefs.HANDLE_COLOR), Prefs.int(p, Prefs.HANDLE_ALPHA)))
-                cornerRadii = if (right) floatArrayOf(hr, hr, 0f, 0f, 0f, 0f, hr, hr)
+                cornerRadii = if (this@PanelService.right) floatArrayOf(hr, hr, 0f, 0f, 0f, 0f, hr, hr)
                 else floatArrayOf(0f, 0f, hr, hr, hr, hr, 0f, 0f)
             }
             setOnTouchListener(HandleTouch(Prefs.bool(p, Prefs.DRAG_HANDLE)))
@@ -156,7 +156,7 @@ class PanelService : Service(), SharedPreferences.OnSharedPreferenceChangeListen
         root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            if (right) { addView(handle); addView(panel) } else { addView(panel); addView(handle) }
+            if (this@PanelService.right) { addView(handle); addView(panel) } else { addView(panel); addView(handle) }
             setOnTouchListener { _, e ->
                 if (e.action == MotionEvent.ACTION_OUTSIDE && open && closeOutside) toggle()
                 false
