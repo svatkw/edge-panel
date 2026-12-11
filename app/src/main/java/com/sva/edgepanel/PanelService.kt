@@ -326,8 +326,108 @@ class PanelService : Service(), SharedPreferences.OnSharedPreferenceChangeListen
 
     // ---------- Фонарик ----------
 
-    private fun initTorch() {
+        private fun initTorch() {
         try {
             val m = getSystemService(CameraManager::class.java) ?: return
             val id = m.cameraIdList.firstOrNull {
-                m.getCameraCharacteristics(it).get(Cam
+                m.getCameraCharacteristics(it).get(CameraCharacteristics.FLASH_INFO_AVAILABLE) == true
+            } ?: return
+            cm = m
+            camId = id
+            if (Build.VERSION.SDK_INT >= 33) {
+                torchMax = m.getCameraCharacteristics(id)
+                    .get(CameraCharacteristics.FLASH_INFO_STRENGTH_MAXIMUM_LEVEL) ?: 1
+            }
+            m.registerTorchCallback(torchCb, Handler(Looper.getMainLooper()))
+        } catch (e: Exception) {
+            cm = null
+            camId = null
+        }
+    }
+
+    private fun savedLevel(): Int {
+        val l = Prefs.int(prefs, Prefs.TORCH_LEVEL)
+        return if (l <= 0) torchMax else l.coerceIn(1, torchMax)
+    }
+
+    private fun setTorch(on: Boolean) {
+        val m = cm ?: return
+        val id = camId ?: return
+        try {
+            if (on && torchMax > 1 && Build.VERSION.SDK_INT >= 33) {
+                m.turnOnTorchWithStrengthLevel(id, savedLevel())
+            } else {
+                m.setTorchMode(id, on)
+            }
+        } catch (e: Exception) {}
+    }
+
+    private fun torchLevel(level: Int) {
+        val m = cm ?: return
+        val id = camId ?: return
+        if (Build.VERSION.SDK_INT >= 33) {
+            try { m.turnOnTorchWithStrengthLevel(id, level) } catch (e: Exception) {}
+        }
+    }
+
+    // ---------- Мелкие помощники ----------
+
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+
+    private fun withAlpha(c: Int, a: Int) = (c and 0x00FFFFFF) or (a.coerceIn(0, 255) shl 24)
+
+    private fun text(s: String, size: Float, alpha: Int = 255) = TextView(this).apply {
+        text = s
+        textSize = size
+        setTextColor(withAlpha(textColor, alpha))
+    }
+
+    private fun chip(s: String) = TextView(this).apply {
+        text = s
+        textSize = 13f
+        gravity = Gravity.CENTER
+        setPadding(dp(14), dp(6), dp(14), dp(6))
+    }
+
+    private fun styleChip(t: TextView?, on: Boolean) {
+        t ?: return
+        t.background = GradientDrawable().apply {
+            cornerRadius = dp(50).toFloat()
+            if (on) setColor(accent) else setStroke(dp(1), withAlpha(textColor, 110))
+        }
+        t.setTextColor(if (on) Color.WHITE else textColor)
+    }
+
+    private fun row(vararg views: View) = LinearLayout(this).apply {
+        orientation = LinearLayout.HORIZONTAL
+        gravity = Gravity.CENTER_VERTICAL
+        views.forEachIndexed { i, v ->
+            addView(v, if (i == 0) LinearLayout.LayoutParams(0, WRAP, 1f) else LinearLayout.LayoutParams(WRAP, WRAP))
+        }
+    }
+
+    private fun tint(s: SeekBar) {
+        val c = ColorStateList.valueOf(accent)
+        s.progressTintList = c
+        s.thumbTintList = c
+    }
+
+    // ---------- Фоновый режим ----------
+
+    private fun startAsForeground() {
+        val nm = getSystemService(NotificationManager::class.java)
+        nm.createNotificationChannel(
+            NotificationChannel("panel", "Боковая панель", NotificationManager.IMPORTANCE_MIN)
+        )
+        val n = Notification.Builder(this, "panel")
+            .setContentTitle("Боковая панель активна")
+            .setSmallIcon(android.R.drawable.ic_menu_manage)
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(1, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(1, n)
+        }
+    }
+}
